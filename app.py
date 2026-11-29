@@ -791,7 +791,7 @@ elif page == "Availability":
         )
 
     st.caption(
-        "Your availability is saved automatically while this app is open."
+        "Availability changes will be used the next time you generate a study plan."
     )
 
 
@@ -814,18 +814,40 @@ elif page == "Study plan":
             unsafe_allow_html=True,
         )
 
+        # use the title before a plan is generated
+        page_title = "Your week, thoughtfully planned."
+        page_subtitle = (
+            "A balanced path through your deadlines, "
+            "with time left for you."
+        )
+
+        # if a sched alr exists, make it reflect if task fits before deadline.
+        if st.session_state.schedule is not None:
+            current_schedule = st.session_state.schedule
+            current_problem = st.session_state.problem
+
+            current_metrics = evaluate(
+                current_problem,
+                current_schedule.assignment,
+            )
+
+            current_tasks_on_time = int(current_metrics["tasks_on_time"])
+            current_total_tasks = int(current_metrics["tasks"])
+
+            if current_tasks_on_time < current_total_tasks:
+                page_title = "Here's the best fit for your week."
+                page_subtitle = (
+                    "StudyPath found the lowest-cost plan available, "
+                    "but some work falls after its deadline."
+                )
+
         st.markdown(
-            '<div class="study-title">'
-            "Your week, thoughtfully planned."
-            "</div>",
+            f'<div class="study-title">{page_title}</div>',
             unsafe_allow_html=True,
         )
 
         st.markdown(
-            '<div class="study-subtitle">'
-            "A balanced path through your deadlines, "
-            "with time left for you."
-            "</div>",
+            f'<div class="study-subtitle">{page_subtitle}</div>',
             unsafe_allow_html=True,
         )
 
@@ -884,6 +906,9 @@ elif page == "Study plan":
                 # store results so they stay visible after reruns
                 st.session_state.problem = problem
                 st.session_state.schedule = schedule
+
+                # rerun once so title and summary reflect new sched
+                st.rerun()
 
             except Exception as error:
 
@@ -944,6 +969,30 @@ elif page == "Study plan":
             schedule.assignment,
         )
 
+        # convert the eval values into easier to read vars
+        # decision marker to display appropriate msg
+        task_on_time = int(metrics["tasks_on_time"])
+        total_tasks = int(metrics["tasks"])
+        missed_hours = int(metrics["missed_hours"])
+        late_hours = int(metrics["late_hours"])
+
+        # display message to match sched ea result
+        if missed_hours > 0:
+            st.warning(
+                "Some work could not fit into your available study time."
+            )
+
+        elif task_on_time < total_tasks:
+            st.warning(
+                f"{task_on_time} of {total_tasks} tasks are scheduled on time. "
+                "Some study sessions occur after their deadlines."
+            )
+
+        else:
+            st.success(
+                "All tasks are scheduled on time."
+            )
+
         # total hours actually placed into the schedule
         scheduled_hours = (
             total_workload() - int(metrics["missed_hours"])
@@ -970,7 +1019,7 @@ elif page == "Study plan":
         )
 
         summary2.metric(
-            "Free time remaining",
+            "Unused study capacity",
             f"{free_hours} h",
         )
 
@@ -1087,11 +1136,12 @@ elif page == "Study plan":
 
                 st.markdown("### ✦ A smarter path, explained.")
 
-                st.markdown("**✓ Deadlines come first**")
+                st.markdown("**✓ Deadlines shape the plan**")
 
                 st.caption(
-                    "The scheduler considers each task's deadline "
-                    "when deciding where study time should go."
+                    "The scheduler uses each task's deadline to decide where study time "
+                    "should go. When everything cannot fit before the deadlines, it chooses "
+                    "the lowest-cost schedule available."
                 )
 
                 st.markdown("**✓ Hard work, broken down**")

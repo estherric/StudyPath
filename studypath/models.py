@@ -60,12 +60,12 @@ class SchedulingProblem:
     due_offsets: List[int] = field(init=False)
 
     def __post_init__(self) -> None:
-        # Makes sure that only valid days are selected for availability
+        # makes sure that only valid days are selected for availability
         for day in self.availability:
             if day not in WEEKDAYS:
                 raise ValueError(f"unknown weekday {day!r}; use one of {WEEKDAYS}")
         
-        # Sets the days offset from the start (start date = 0)
+        # sets the days offset from the start (start date = 0)
         self.due_offsets = [(t.due - self.start).days for t in self.tasks]
         last_day = max(self.due_offsets, default=-1) + self.late_days
         

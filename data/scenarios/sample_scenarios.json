@@ -1,0 +1,65 @@
+[
+  {
+    "name": "light_workload",
+    "tasks": [
+      {
+        "name": "AI Homework",
+        "due_in_days": 2,
+        "hours": 2,
+        "priority": 4,
+        "difficulty": 3
+      },
+      {
+        "name": "History Reading",
+        "due_in_days": 4,
+        "hours": 1,
+        "priority": 2,
+        "difficulty": 2
+      }
+    ],
+    "availability": {
+      "Mon": 2,
+      "Tue": 2,
+      "Wed": 2,
+      "Thu": 2,
+      "Fri": 2,
+      "Sat": 1,
+      "Sun": 1
+    }
+  },
+  {
+    "name": "deadline_conflict",
+    "tasks": [
+      {
+        "name": "AI Project",
+        "due_in_days": 1,
+        "hours": 4,
+        "priority": 5,
+        "difficulty": 5
+      },
+      {
+        "name": "Database Lab",
+        "due_in_days": 1,
+        "hours": 3,
+        "priority": 4,
+        "difficulty": 4
+      },
+      {
+        "name": "Psychology Quiz",
+        "due_in_days": 2,
+        "hours": 2,
+        "priority": 3,
+        "difficulty": 2
+      }
+    ],
+    "availability": {
+      "Mon": 2,
+      "Tue": 2,
+      "Wed": 1,
+      "Thu": 2,
+      "Fri": 2,
+      "Sat": 2,
+      "Sun": 2
+    }
+  }
+]
