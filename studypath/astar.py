@@ -12,15 +12,21 @@ generate each day's hours in non-decreasing task-index order. That turns every
 permutation of a day's plan into one canonical plan and shrinks the search a lot.
 
 Actions
-    Study task j in this slot (any j with hours left, j >= last on the same day).
-    Free slots are never generated: with the cost weights in cost.py, moving an
-    hour of work into an earlier free slot never makes a schedule worse, so an
-    optimal schedule exists that leaves no free slot while work remains.
+    Study task j in this slot (any j with hours left, j >= last on the same day),
+    but only if that hour costs less than leaving it undone (slot_cost below
+    missed * priority; a task far enough past due fails this).
+    Leave the slot free (task None), only when no task with hours left is worth
+    placing here.
+    Why that is enough: an hour never gets cheaper when it is done later, so an
+    optimal schedule exists that fills every slot with some hour that costs less
+    than missing it, and leaves a slot free only when no such hour exists.
+    (Before this rule A* always filled the slot, which was only optimal while
+    late * days_late < missed for every possible hour; see cost.py.)
 
 Cost
     g(n) -- cost.slot_cost summed over the hours placed so far; when the slots
             run out, unfinished hours add the missed-work cost.
-    h(n) -- see heuristic() below. It never overestimates, so A* returns an
+    h(n) -- see _Heuristic below. It never overestimates, so A* returns an
             optimal schedule when it finishes within the expansion limit.
 """
 
@@ -40,7 +46,7 @@ State = Tuple[int, Tuple[int, ...], int]
 class _Heuristic:
     """Admissible lower bound on the cost of finishing a partial schedule.
 
-    It takes the largest of three bounds, each a lower bound on its own:
+    It takes the largest of four bounds, each a lower bound on its own:
 
     1. Per task: hours of task j left beyond the free slots before j's due
        date must be late or missed, costing at least late * priority_j each.
@@ -50,6 +56,8 @@ class _Heuristic:
        late * (lowest priority among those tasks) each.
     3. Capacity: hours beyond all slots left are missed outright, costing at
        least missed * (lowest priority with hours left) each.
+    4. Independent tasks: each task priced as if it had all remaining slots to
+       itself (see __call__). Unlike 1-3 this also counts early and cram costs.
     """
 
     def __init__(self, problem: SchedulingProblem, w: CostWeights) -> None:
@@ -66,6 +74,20 @@ class _Heuristic:
         self.upto = upto
         self.by_due = sorted(range(len(problem.tasks)), key=lambda j: problem.due_offsets[j])
         self.prio = [t.priority for t in problem.tasks]
+        # Bound 4 setup: pre[j][s] = sum of task j's capped hour costs over slots 0..s-1,
+        # where an hour in slot s costs min(slot_cost, missed * priority) (it can always
+        # be left undone instead). Only valid if those costs never fall as s grows.
+        self.pre: List[List[float]] = []
+        self.use_indep = True
+        for j, t in enumerate(problem.tasks):
+            miss = w.missed * t.priority
+            costs = [min(slot_cost(problem, s, j, w), miss) for s in range(problem.num_slots)]
+            if any(b < a for a, b in zip(costs, costs[1:])):
+                self.use_indep = False  # odd weights: bound 4 could overestimate, skip it
+            pre = [0.0]
+            for c in costs:
+                pre.append(pre[-1] + c)
+            self.pre.append(pre)
 
     def _slots_before(self, slot: int, day: int) -> int:
         if day < 0:
@@ -100,11 +122,27 @@ class _Heuristic:
         capacity = 0.0
         if need > total_left:
             capacity = (need - total_left) * w.missed * min_prio
-        return max(per_task, nested, capacity)
+        # Bound 4: give each task the remaining slots to itself. Its cheapest plan is
+        # then its r hours in the next r slots (costs never fall later), with any hours
+        # beyond the last slot missed. Real tasks share those slots, so the true cost
+        # can only be higher: this never overestimates.
+        indep = 0.0
+        if self.use_indep:
+            for j, r in enumerate(remaining):
+                if r:
+                    k = min(r, total_left)
+                    pre = self.pre[j]
+                    indep += pre[slot + k] - pre[slot] + (r - k) * w.missed * self.prio[j]
+        return max(per_task, nested, capacity, indep)
 
 
 def _missed_cost(problem: SchedulingProblem, remaining: Tuple[int, ...], w: CostWeights) -> float:
     return sum(w.missed * problem.tasks[j].priority * r for j, r in enumerate(remaining))
+
+
+def _worth_placing(problem: SchedulingProblem, slot: int, j: int, w: CostWeights) -> bool:
+    """True if studying task j in this slot costs less than leaving that hour undone."""
+    return slot_cost(problem, slot, j, w) < w.missed * problem.tasks[j].priority
 
 
 def astar_schedule(
@@ -176,12 +214,28 @@ def astar_schedule(
             break
 
         same_day_next = slot + 1 < n_slots and days[slot + 1] == days[slot]
-        for j in range(last, len(remaining)):
-            if remaining[j] == 0:
+
+        # Tasks worth studying in this slot: hours left, and doing the hour here
+        # costs less than leaving it undone (missed * priority).
+        options = []
+        for j, r in enumerate(remaining):
+            if r == 0:
                 continue
-            new_rem = remaining[:j] + (remaining[j] - 1,) + remaining[j + 1 :]
-            child: State = (slot + 1, new_rem, j if same_day_next else 0)
-            new_g = g + slot_cost(problem, slot, j, weights)
+            c = slot_cost(problem, slot, j, weights)
+            if c < weights.missed * problem.tasks[j].priority:
+                options.append((j, c))
+        # No task is worth it: the only child leaves the slot free (task None).
+        # Otherwise keep the same-day order rule (j >= last).
+        moves = [(None, 0.0)] if not options else [(j, c) for j, c in options if j >= last]
+
+        for j, c in moves:
+            if j is None:
+                new_rem = remaining
+                child: State = (slot + 1, remaining, last if same_day_next else 0)
+            else:
+                new_rem = remaining[:j] + (remaining[j] - 1,) + remaining[j + 1 :]
+                child = (slot + 1, new_rem, j if same_day_next else 0)
+            new_g = g + c
             if new_g < best_g.get(child, float("inf")):
                 best_g[child] = new_g
                 parent[child] = (state, j)
@@ -195,8 +249,11 @@ def astar_schedule(
         range(len(problem.tasks)),
         key=lambda i: (problem.due_offsets[i], -problem.tasks[i].priority, i),
     )
-    for _ in range(len(prefix), n_slots):
-        pick = next((i for i in order if remaining[i] > 0), None)
+    for s in range(len(prefix), n_slots):
+        pick = next(
+            (i for i in order if remaining[i] > 0 and _worth_placing(problem, s, i, weights)),
+            None,
+        )
         if pick is not None:
             remaining[pick] -= 1
         prefix.append(pick)

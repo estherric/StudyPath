@@ -12,9 +12,11 @@ results are directly comparable. Costs, per hour of work:
               between otherwise equal plans in favour of starting hard tasks
               sooner; with early / 2 <= cram it is always cheaper than cramming)
 
-The weights must satisfy early / 2 <= cram, cram * 5 <= late and
-late * (max days late) < missed for "always fill a free slot" to be a safe
-assumption (doing an hour earlier must never cost more); the defaults do.
+A* relies on early / 2 <= cram and cram * 5 <= late, so that doing an hour
+earlier never costs more; the defaults satisfy both. It does not need
+late * (max days late) < missed: an hour that would cost more than missing it
+(more than 5 days late with the defaults) is left undone and its slot is left
+free (see astar.py).
 """
 
 from __future__ import annotations
