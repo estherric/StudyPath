@@ -178,6 +178,10 @@ This evaluates both algorithms and overwrites `evaluation_output.csv` with
 the total cost, late hours, missed hours, tasks on time, runtime, and A*
 states expanded.
 
+Scenario due dates are given in days from the start date, and availability
+is set per weekday, so the evaluation always starts on the Monday of the
+current week. That keeps the results the same no matter which day you run it.
+
 ## Run Tests
 
 ```bash
@@ -188,7 +192,7 @@ python3 -m pytest -q
 
 - `app.py` - Streamlit interface, task entry, availability controls, and results.
 - `run_evaluation.py` - Loads benchmark scenarios and writes evaluation results.
-- `data/scenarios/sample_scenarios.json` - Saved light and deadline-conflict cases.
+- `data/scenarios/sample_scenarios.json` - Saved light-workload, deadline-conflict, and priority-conflict cases.
 - `studypath/models.py` - Task, scheduling problem, and schedule data structures.
 - `studypath/astar.py` - A* search and admissible heuristic.
 - `studypath/greedy.py` - Earliest-deadline greedy baseline.
@@ -196,4 +200,5 @@ python3 -m pytest -q
 - `studypath/evaluation.py` - Fair comparison helper for both algorithms.
 - `tests/test_models.py` - Task validation and schedule-slot tests.
 - `tests/test_schedulers.py` - Greedy and A* scheduler tests.
+- `tests/test_astar_optimality.py` - A* optimality checks against brute force.
 

@@ -55,7 +55,8 @@ RUN THE EVALUATION
 python3 run_evaluation.py
 
 On Windows, use python run_evaluation.py.
-The command writes evaluation_output.csv.
+The command writes evaluation_output.csv.It always starts the plan on the Monday of the current week, so the results
+are the same no matter which day you run it.
 
 RUN TESTS
 python3 -m pytest -q

@@ -61,5 +61,33 @@
       "Sat": 2,
       "Sun": 2
     }
+  },
+  {
+    "name": "priority_conflict",
+    "tasks": [
+      {
+        "name": "English Essay",
+        "due_in_days": 0,
+        "hours": 3,
+        "priority": 2,
+        "difficulty": 2
+      },
+      {
+        "name": "AI Project",
+        "due_in_days": 1,
+        "hours": 2,
+        "priority": 5,
+        "difficulty": 4
+      }
+    ],
+    "availability": {
+      "Mon": 2,
+      "Tue": 2,
+      "Wed": 1,
+      "Thu": 1,
+      "Fri": 1,
+      "Sat": 1,
+      "Sun": 1
+    }
   }
 ]

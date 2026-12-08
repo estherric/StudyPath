@@ -21,8 +21,10 @@ def load_problem(raw_scenario):
     Converts one JSON scenario into Task objects and a SchedulingProblem.
     """
 
-    # starts sched timeline to curr date
-    start = date.today()
+    # start the plan on a Monday (this week's) so weekday availability lines up
+    # the same way on every run; results depend only on the weekday, not the date
+    today = date.today()
+    start = today - timedelta(days=today.weekday())
 
     tasks = []
 
